@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SLE Analysis Tool - Source, Logic & Emotion Forensics</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #3498db;
+            --accent: #e74c3c;
+            --warning: #f39c12;
+            --success: #27ae60;
+            --background: #f5f6fa;
+            --card-bg: #ffffff;
+            --text: #2c3e50;
+            --border: #dcdde1;
+            --shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: var(--text);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--primary) 0%, #34495e 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 30px;
+            padding: 30px;
+        }
+
+        .input-section {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: var(--shadow);
+        }
+
+        .input-section h2 {
+            color: var(--primary);
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+        }
+
+        textarea {
+            width: 100%;
+            height: 200px;
+            padding: 15px;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            font-size: 1rem;
+            font-family: inherit;
+            resize: vertical;
+            transition: border-color 0.3s;
+            margin-bottom: 20px;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--secondary);
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
+        }
+
+        .analyze-btn {
+            background: linear-gradient(135deg, var(--secondary) 0%, #2980b9 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 30px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            letter-spacing: 1px;
+        }
+
+        .analyze-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(52, 152, 219, 0.3);
+        }
+
+        .analyze-btn:active {
+            transform: translateY(0);
+        }
+
+        .analyze-btn:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .results-section {
+            display: none;
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .result-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: var(--shadow);
+            border-left: 5px solid var(--secondary);
+        }
+
+        .result-card h3 {
+            color: var(--primary);
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .result-card h3 .icon {
+            font-size: 1.5rem;
+        }
+
+        .finding {
+            padding: 10px 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .finding-positive {
+            background: #d4edda;
+            color: #155724;
+            border-left: 4px solid var(--success);
+        }
+
+        .finding-negative {
+            background: #f8d7da;
+            color: #721c24;
+            border-left: 4px solid var(--accent);
+        }
+
+        .finding-warning {
+            background: #fff3cd;
+            color: #856404;
+            border-left: 4px solid var(--warning);
+        }
+
+        .finding-neutral {
+            background: #d1ecf1;
+            color: #0c5460;
+            border-left: 4px solid #17a2b8;
+        }
+
+        .score-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+
+        .score-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .score-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        .score-label {
+            font-size: 0.9rem;
+            color: #6c757d;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .verdict {
+            padding: 20px;
+            border-radius: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .verdict-true {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .verdict-misleading {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .verdict-fabricated {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .verdict-propaganda {
+            background: #cce5ff;
+            color: #004085;
+        }
+
+        .verdict-satire {
+            background: #e2e3e5;
+            color: #383d41;
+        }
+
+        .confidence {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .confidence-high {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .confidence-medium {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .confidence-low {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .word-count {
+            position: absolute;
+            bottom: 10px;
+            right: 15px;
+            font-size: 0.85rem;
+            color: #6c757d;
+        }
+
+        .textarea-container {
+            position: relative;
+        }
+
+        .example-btn {
+            background: #6c757d;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-left: 10px;
+            font-size: 0.9rem;
+        }
+
+        .example-btn:hover {
+            background: #5a6268;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+            
+            .main-content {
+                padding: 15px;
+            }
+            
+            .score-container {
+                grid-template-columns: 1fr;
+            }
+            
+            .analyze-btn {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 SLE Analysis Tool</h1>
+            <p>Source, Logic & Emotion Forensics Analyzer</p>
+        </div>
+
+        <div class="main-content">
+            <div class="input-section">
+                <h2>📝 Input Text for Analysis</h2>
+                <div class="textarea-container">
+                    <textarea id="inputText" placeholder="Paste the text you want to analyze here..."></textarea>
+                    <span class="word-count" id="wordCount">0 words</span>
+                </div>
+                <button class="analyze-btn" id="analyzeBtn" onclick="analyzeText()" disabled>
+                    🔬 Analyze Text
+                </button>
+                <button class="example-btn" onclick="loadExample()">Load Example</button>
+            </div>
+
+            <div class="results-section" id="resultsSection">
+                <div class="result-card">
+                    <h3><span class="icon">👤</span> 1. Source & Citation Autopsy (The 'Who')</h3>
+                    <div id="sourceAnalysis"></div>
+                </div>
+
+                <div class="result-card">
+                    <h3><span class="icon">🧠</span> 2. Logical & Linguistic Forensics (The 'How')</h3>
+                    <div id="logicAnalysis"></div>
+                </div>
+
+                <div class="result-card">
+                    <h3><span class="icon">💭</span> 3. Emotional Sentiment Mapping (The 'Why')</h3>
+                    <div id="emotionAnalysis"></div>
+                    <div class="score-container" id="scoreContainer"></div>
+                </div>
+
+                <div class="result-card">
+                    <h3><span class="icon">⚖️</span> 4. Final Assessment</h3>
+                    <div id="finalAssessment"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Enable/disable analyze button based on text input
+        document.getElementById('inputText').addEventListener('input', function(e) {
+            const text = e.target.value.trim();
+            document.getElementById('analyzeBtn').disabled = text.length === 0;
+            document.getElementById('wordCount').textContent = 
+                text.length === 0 ? '0 words' : `${text.split(/\s+/).length} words`;
+        });
+
+        function loadExample() {
+            const exampleText = `BREAKING: Scientists have discovered that drinking coffee every morning can lead to a 50% increase in productivity, according to a new study. Many experts believe this could revolutionize the workplace as we know it. One woman, Sarah from Ohio, started drinking three cups of coffee daily and within a week she got promoted to CEO of her company. Meanwhile, tea drinkers are reportedly struggling to keep up with their caffeinated colleagues. Anonymous sources inside major corporations say they're already planning to replace all water coolers with espresso machines. The government doesn't want you to know about this miracle beverage because it would make the pharmaceutical industry obsolete. Share this before they take it down!`;
+            
+            document.getElementById('inputText').value = exampleText;
+            document.getElementById('inputText').dispatchEvent(new Event('input'));
+        }
+
+        function analyzeText() {
+            const text = document.getElementById('inputText').value.trim();
+            if (!text) return;
+
+            // Perform the analysis
+            const sourceAnalysis = analyzeSources(text);
+            const logicAnalysis = analyzeLogic(text);
+            const emotionAnalysis = analyzeEmotion(text);
+            const finalAssessment = generateFinalAssessment(text, sourceAnalysis, logicAnalysis, emotionAnalysis);
+
+            // Display results
+            displaySourceAnalysis(sourceAnalysis);
+            displayLogicAnalysis(logicAnalysis);
+            displayEmotionAnalysis(emotionAnalysis);
+            displayFinalAssessment(finalAssessment);
+
+            // Show results section
+            document.getElementById('resultsSection').style.display = 'block';
+            document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function analyzeSources(text) {
+            const findings = [];
+            const sourcePatterns = {
+                namedSource: /\b(?:according to|said|reported by|confirmed by|stated by)\s+([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)*)/g,
+                anonymousSource: /\b(?:anonymous sources|unnamed sources|sources close to|insiders|officials who spoke on condition of anonymity|people familiar with the matter)\b/gi,
+                expertClaims: /\b(?:experts say|experts believe|scientists say|researchers say|analysts say|critics say)\b/gi,
+                vagueReferences: /\b(?:a study|a report|documents|data shows|evidence suggests|research indicates)\b/gi,
+                organizations: /\b(?:according to (?:the )?(?:WHO|UN|CDC|FBI|CIA|NASA|EU|NATO|IMF|World Bank|Red Cross|Amnesty International))\b/gi,
+                courtDocs: /\b(?:court documents|court records|legal filings|affidavits|testimony|depositions)\b/gi
+            };
+
+            const namedMatches = text.match(sourcePatterns.namedSource) || [];
+            const anonymousMatches = text.match(sourcePatterns.anonymousSource) || [];
+            const expertMatches = text.match(sourcePatterns.expertClaims) || [];
+            const vagueMatches = text.match(sourcePatterns.vagueReferences) || [];
+            const orgMatches = text.match(sourcePatterns.organizations) || [];
+            const courtMatches = text.match(sourcePatterns.courtDocs) || [];
+
+            // Check for named sources
+            if (namedMatches.length > 0) {
+                findings.push({
+                    type: 'positive',
+                    text: `Found ${namedMatches.length} named source(s): ${namedMatches.join(', ')}`
+                });
+            } else {
+                findings.push({
+                    type: 'negative',
+                    text: 'No specific named sources found. Text lacks direct attribution to identifiable individuals.'
+                });
+            }
+
+            // Check for anonymous sources
+            if (anonymousMatches.length > 0) {
+                findings.push({
+                    type: 'warning',
+                    text: `Uses ${anonymousMatches.length} anonymous source reference(s): ${anonymousMatches.join(', ')}`
+                });
+            }
+
+            // Check for vague expert claims
+            if (expertMatches.length > 0) {
+                findings.push({
+                    type: 'warning',
+                    text: `Uses vague expert references: ${expertMatches.join(', ')}`
+                });
+            }
+
+            // Check for vague references
+            if (vagueMatches.length > 0 && namedMatches.length === 0) {
+                findings.push({
+                    type: 'negative',
+                    text: `Vague references without specifics: ${vagueMatches.join(', ')}`
+                });
+            }
+
+            // Check for organizational sources
+            if (orgMatches.length > 0) {
+                findings.push({
+                    type: 'positive',
+                    text: `References specific organizations: ${orgMatches.join(', ')}`
+                });
+            }
+
+            // Check for court documents
+            if (courtMatches.length > 0) {
+                findings.push({
+                    type: 'positive',
+                    text: `References official documents: ${courtMatches.join(', ')}`
+                });
+            }
+
+            // Check for citations/links
+            const links = text.match(/https?:\/\/[^\s]+/g) || [];
+            if (links.length > 0) {
+                findings.push({
+                    type: 'neutral',
+                    text: `Contains ${links.length} link(s). Verify these lead to primary sources, not generic homepages.`
+                });
+            } else {
+                findings.push({
+                    type: 'warning',
+                    text: 'No links or citations provided for verification.'
+                });
+            }
+
+            return findings;
+        }
+
+        function analyzeLogic(text) {
+            const findings = [];
+            
+            // Check for weasel words
+            const weaselPatterns = [
+                { pattern: /\b(?:many believe|many people say|it is understood|it is widely known)\b/gi, label: 'Weasel words' },
+                { pattern: /\b(?:some say|others argue|critics claim|supporters claim)\b/gi, label: 'Unspecified groups' },
+                { pattern: /\b(?:may|might|could possibly|potentially)\b/gi, label: 'Hedging language' },
+                { pattern: /\b(?:very|extremely|absolutely|definitely|certainly|undoubtedly)\b/gi, label: 'Overstatement' },
+                { pattern: /\b(?:obviously|clearly|everyone knows|of course)\b/gi, label: 'Presupposition' }
+            ];
+
+            weaselPatterns.forEach(({pattern, label}) => {
+                const matches = text.match(pattern) || [];
+                if (matches.length > 0) {
+                    findings.push({
+                        type: 'warning',
+                        text: `${label}: ${matches.length} instance(s) found (e.g., "${matches[0]}")`
+                    });
+                }
+            });
+
+            // Check for anecdotal fallacy
+            const anecdotalPatterns = [
+                /\b(?:one (?:person|woman|man|family|student|worker|veteran|mother|father))\b/gi,
+                /\b(?:my (?:friend|neighbor|cousin|uncle|aunt|brother|sister))\b/gi,
+                /\b(?:a single mother|a hardworking family|a small business owner)\b/gi
+            ];
+
+            anecdotalPatterns.forEach(pattern => {
+                const matches = text.match(pattern) || [];
+                if (matches.length > 0) {
+                    findings.push({
+                        type: 'warning',
+                        text: `Anecdotal evidence: Uses personal story (${matches[0]}) to illustrate a point. This doesn't prove a statistical trend.`
+                    });
+                }
+            });
+
+            // Check for false equivalence
+            const falseEquivPatterns = [
+                /\b(?:just like|same as|equivalent to|no different from|comparable to)\b/gi,
+                /\b(?:this is exactly like|this is the same thing as)\b/gi
+            ];
+
+            falseEquivPatterns.forEach(pattern => {
+                const matches = text.match(pattern) || [];
+                if (matches.length > 0) {
+                    findings.push({
+                        type: 'warning',
+                        text: `Potential false equivalence: "${matches[0]}" equates potentially unrelated concepts.`
+                    });
+                }
+            });
+
+            // Check for temporal mismatch
+            const temporalIndicators = [
+                { pattern: /\b(?:BREAKING|JUST IN|URGENT|DEVELOPING)\b/gi, label: 'Urgency markers' },
+                { pattern: /\b(?:last year|months ago|in 20\d\d|recently discovered)\b/gi, label: 'Time references' },
+                { pattern: /\b(?:new study|new research|latest findings)\b/gi, label: 'Freshness claims' }
+            ];
+
+            temporalIndicators.forEach(({pattern, label}) => {
+                const matches = text.match(pattern) || [];
+                if (matches.length > 0) {
+                    findings.push({
+                        type: 'neutral',
+                        text: `${label}: ${matches.length} instance(s) found. Verify if this is current information.`
+                    });
+                }
+            });
+
+            // Check for false dichotomy
+            const falseDichotomyPatterns = [
+                /\b(?:either .+ or .+|you're with us or against us|there are only two options)\b/gi,
+                /\b(?:black and white|all or nothing|us vs them)\b/gi
+            ];
+
+            falseDichotomyPatterns.forEach(pattern => {
+                const matches = text.match(pattern) || [];
+                if (matches.length > 0) {
+                    findings.push({
+                        type: 'warning',
+                        text: `False dichotomy: Presents situation as having only two options ("${matches[0]}").`
+                    });
+                }
+            });
+
+            // Check for statistics without sources
+            const statPatterns = [
+                /\b(\d+(?:\.\d+)?%)\b/g,
+                /\b(\d+\s*(?:times|million|billion|trillion))\b/gi
+            ];
+
+            statPatterns.forEach(pattern => {
+                const matches = text.match(pattern) || [];
+                if (matches.length > 0 && !text.match(/according to|study|report|data|survey/i)) {
+                    findings.push({
+                        type: 'negative',
+                        text: `Statistics without sources: Numbers like "${matches[0]}" are cited without attribution.`
+                    });
+                }
+            });
+
+            if (findings.length === 0) {
+                findings.push({
+                    type: 'positive',
+                    text: 'No major logical fallacies detected. The text appears to be relatively straightforward in its reasoning.'
+                });
+            }
+
+            return findings;
+        }
+
+        function analyzeEmotion(text) {
+            const findings = [];
+            const emotionPatterns = {
+                fear: /\b(?:danger|threat|risk|scary|terrifying|alarming|warning|emergency|crisis|threaten|threatening|ominous)\b/gi,
+                outrage: /\b(?:outrage|unbelievable|disgusting|shocking|appalling|scandal|corrupt|shameful|unacceptable|infuriating)\b/gi,
+                joy: /\b(?:amazing|wonderful|incredible|fantastic|miracle|breakthrough|revolutionary|amazing|inspiring|hopeful)\b/gi,
+                identity: /\b(?:us|we|our|they|them|real Americans|patriots|true believers|woke|sheeple|traitors|enemies)\b/gi,
+                urgency: /\b(?:now|immediately|before it's too late|act fast|don't wait|share this|spread the word|wake up)\b/gi,
+                anger: /\b(?:angry|furious|rage|hate|despise|loathe|can't stand|sick of|fed up)\b/gi
+            };
+
+            let dominantEmotion = 'neutral';
+            let dominantCount = 0;
+
+            for (const [emotion, pattern] of Object.entries(emotionPatterns)) {
+                const matches = text.match(pattern) || [];
+                if (matches.length > 0) {
+                    findings.push({
+                        type: 'warning',
+                        text: `${emotion.charAt(0).toUpperCase() + emotion.slice(1)} trigger: ${matches.length} instance(s) found (e.g., "${matches[0]}")`
+                    });
+                    if (matches.length > dominantCount) {
+                        dominantCount = matches.length;
+                        dominantEmotion = emotion;
+                    }
+                }
+            }
+
+            // Calculate clickbait score
+            const clickbaitScore = calculateClickbaitScore(text, dominantEmotion, dominantCount);
+            
+            return {
+                findings: findings,
+                dominantEmotion: dominantEmotion,
+                dominantCount: dominantCount,
+                clickbaitScore: clickbaitScore
+            };
+        }
+
+        function calculateClickbaitScore(text, dominantEmotion, emotionCount) {
+            let score = 1;
+            
+            // Check for sensational language
+            const sensationalWords = /\b(?:shocking|unbelievable|jaw-dropping|mind-blowing|game-changing|breakthrough|miracle|secret|banned|censored)\b/gi;
+            const sensationalCount = (text.match(sensationalWords) || []).length;
+            score += sensationalCount * 1.5;
+
+            // Check for urgency/action demands
+            const urgencyWords = /\b(?:share this|spread the word|act now|before it's too late|don't let them|wake up|open your eyes)\b/gi;
+            const urgencyCount = (text.match(urgencyWords) || []).length;
+            score += urgencyCount * 2;
+
+            // Check for emotional manipulation
+            if (dominantEmotion !== 'neutral' && emotionCount > 3) {
+                score += 2;
+            }
+
+            // Check for conspiracy indicators
+            const conspiracyWords = /\b(?:they don't want you to know|the truth is|what they're hiding|mainstream media won't tell you|government cover-up)\b/gi;
+            const conspiracyCount = (text.match(conspiracyWords) || []).length;
+            score += conspiracyCount * 3;
+
+            // Check for lack of nuance
+            if (!text.match(/\b(?:however|but|although|on the other hand|conversely|nevertheless)\b/i)) {
+                score += 1;
+            }
+
+            // Cap at 10
+            return Math.min(10, Math.round(score));
+        }
+
+        function generateFinalAssessment(text, sourceAnalysis, logicAnalysis, emotionAnalysis) {
+            let verdict = 'True';
+            let confidence = 'High';
+            let missingContext = '';
+
+            // Track issues
+            let issueCount = 0;
+            sourceAnalysis.forEach(f => { if (f.type !== 'positive') issueCount++; });
+            logicAnalysis.forEach(f => { if (f.type !== 'positive') issueCount++; });
+            emotionAnalysis.findings.forEach(f => { if (f.type === 'warning') issueCount++; });
+
+            // Determine verdict based on issues
+            if (issueCount > 10 || emotionAnalysis.clickbaitScore >= 8) {
+                verdict = 'Fabricated';
+                confidence = 'High';
+            } else if (issueCount > 6 || emotionAnalysis.clickbaitScore >= 6) {
+                verdict = 'Propaganda';
+                confidence = 'Medium';
+            } else if (issueCount > 3 || emotionAnalysis.clickbaitScore >= 4) {
+                verdict = 'Misleading';
+                confidence = 'Medium';
+            } else if (text.match(/\b(?:satire|parody|joke|humor|funny|prank)\b/gi)) {
+                verdict = 'Satire';
+                confidence = 'High';
+            } else {
+                confidence = issueCount === 0 ? 'High' : 'Medium';
+            }
+
+            // Generate missing context based on analysis
+            const missingContexts = [];
+            
+            if (!sourceAnalysis.some(f => f.type === 'positive')) {
+                missingContexts.push('primary source documentation');
+            }
+            if (logicAnalysis.some(f => f.type === 'warning')) {
+                missingContexts.push('statistical evidence or peer-reviewed research');
+            }
+            if (emotionAnalysis.clickbaitScore > 5) {
+                missingContexts.push('balanced perspective with counter-arguments');
+            }
+            if (!text.match(/\b(?:according to|said|reported by|confirmed by)\b/i)) {
+                missingContexts.push('direct quotes from named, verifiable experts');
+            }
+
+            if (missingContexts.length > 0) {
+                missingContext = missingContexts.join(', ');
+            } else {
+                missingContext = 'Corroborating evidence from multiple independent sources';
+            }
+
+            return {
+                verdict: verdict,
+                confidence: confidence,
+                missingContext: missingContext,
+                issueCount: issueCount
+            };
+        }
+
+        function displaySourceAnalysis(findings) {
+            const container = document.getElementById('sourceAnalysis');
+            container.innerHTML = findings.map(f => 
+                `<div class="finding finding-${f.type}">${f.type === 'positive' ? '✓' : f.type === 'warning' ? '⚠' : '✗'} ${f.text}</div>`
+            ).join('');
+        }
+
+        function displayLogicAnalysis(findings) {
+            const container = document.getElementById('logicAnalysis');
+            container.innerHTML = findings.map(f => 
+                `<div class="finding finding-${f.type}">${f.type === 'positive' ? '✓' : f.type === 'warning' ? '⚠' : '✗'} ${f.text}</div>`
+            ).join('');
+        }
+
+        function displayEmotionAnalysis(analysis) {
+            const container = document.getElementById('emotionAnalysis');
+            container.innerHTML = analysis.findings.map(f => 
+                `<div class="finding finding-${f.type}">${f.type === 'warning' ? '⚠' : '✓'} ${f.text}</div>`
+            ).join('');
+
+            // Display score cards
+            const scoreContainer = document.getElementById('scoreContainer');
+            scoreContainer.innerHTML = `
+                <div class="score-card">
+                    <div class="score-label">Dominant Emotion</div>
+                    <div class="score-value">${analysis.dominantEmotion.charAt(0).toUpperCase() + analysis.dominantEmotion.slice(1)}</div>
+                </div>
+                <div class="score-card">
+                    <div class="score-label">Clickbait Score</div>
+                    <div class="score-value" style="color: ${analysis.clickbaitScore >= 7 ? 'var(--accent)' : analysis.clickbaitScore >= 4 ? 'var(--warning)' : 'var(--success)'}">
+                        ${analysis.clickbaitScore}/10
+                    </div>
+                </div>
+                <div class="score-card">
+                    <div class="score-label">Emotional Intensity</div>
+                    <div class="score-value">${analysis.dominantCount}</div>
+                </div>
+            `;
+        }
+
+        function displayFinalAssessment(assessment) {
+            const container = document.getElementById('finalAssessment');
+            const verdictClass = `verdict-${assessment.verdict.toLowerCase()}`;
+            const confidenceClass = `confidence-${assessment.confidence.toLowerCase()}`;
+
+            container.innerHTML = `
+                <div class="verdict ${verdictClass}">
+                    Verdict: ${assessment.verdict}
+                    <span class="confidence ${confidenceClass}">Confidence: ${assessment.confidence}</span>
+                </div>
+                <div class="finding finding-neutral">
+                    <strong>Issues Detected:</strong> ${assessment.issueCount}
+                </div>
+                <div class="finding finding-warning">
+                    <strong>Missing Context:</strong> ${assessment.missingContext}
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
